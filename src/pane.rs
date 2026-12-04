@@ -105,12 +105,12 @@ impl ProjectViewProvider for Statistic {
         _parent: &NativeNode,
         children: &[NativeNode],
         settings: &str,
-        _ctx: &Invocation<'_>,
+        ctx: &Invocation<'_>,
     ) -> Option<Vec<ProjectionNode>> {
         if view_id != PANE || !enabled(settings) {
             return None;
         }
-        let risky = self.risky_paths();
+        let risky = self.risky_paths(ctx);
         if risky.is_empty() {
             return None;
         }

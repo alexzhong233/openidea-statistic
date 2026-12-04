@@ -223,19 +223,19 @@ pub fn problems(doc: &Document, prefs: &Prefs) -> Vec<Diagnostic> {
 
 impl InlayHints for crate::Statistic {
     fn inlay_hints(&mut self, doc: &Document, range: Range) -> Vec<InlayHint> {
-        hints(doc, range, &self.prefs())
+        hints(doc, range, &self.global_prefs())
     }
 }
 
 impl HoverActions for crate::Statistic {
     fn hover_actions(&mut self, doc: &Document) -> Vec<HoverAction> {
-        actions(doc, &self.prefs())
+        actions(doc, &self.global_prefs())
     }
 }
 
 impl DiagnosticsProvider for crate::Statistic {
     fn diagnostics(&mut self, doc: &Document) -> Vec<Diagnostic> {
-        problems(doc, &self.prefs())
+        problems(doc, &self.global_prefs())
     }
 }
 

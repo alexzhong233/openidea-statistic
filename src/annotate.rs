@@ -15,14 +15,15 @@ pub const SET: &str = "jiusi.statistic.lines";
 
 /// 给一批文件挂行尾标注。`root` 是项目根，用来拼绝对路径。
 pub fn apply(root: &str, rows: &[FileRow], enabled: bool) {
-    let _ = host::clear_decorations(SET);
+    let set_id = crate::scoped_id(SET, &crate::normalize_root(root));
+    let _ = host::clear_decorations(&set_id);
     if !enabled || rows.is_empty() {
         return;
     }
     for row in rows.iter().filter(|r| r.score >= HIGH_RISK).take(40) {
         let path = join(root, &row.path);
         let items = vec![decoration(row)];
-        let _ = host::set_markdown_decorations(&path, SET, &items);
+        let _ = host::set_markdown_decorations(&path, &set_id, &items);
     }
 }
 
