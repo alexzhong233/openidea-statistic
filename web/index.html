@@ -170,6 +170,8 @@
 <script>
 (function () {
   var hasHost = !!(window.openidea && window.openidea.postMessage);
+  var clientId = 'stat-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36);
+  var boundRoot = null;
   var el = {
     project: document.getElementById('project'),
     status: document.getElementById('status'),
@@ -192,8 +194,12 @@
   };
 
   function send(obj) {
-    if (hasHost) window.openidea.postMessage(JSON.stringify(obj));
-    else localHandle(obj);
+    if (hasHost) {
+      var payload = Object.assign({ clientId: clientId }, obj);
+      window.openidea.postMessage(JSON.stringify(payload));
+    } else {
+      localHandle(obj);
+    }
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -412,7 +418,19 @@
     window.openidea.onMessage(function (text) {
       var msg;
       try { msg = JSON.parse(text); } catch (e) { return; }
-      if (msg.type === 'snapshot') render(msg);
+      if (msg.type !== 'snapshot') return;
+      if (msg.clientId) {
+        if (msg.clientId === clientId) {
+          if (typeof msg.projectRoot === 'string') boundRoot = msg.projectRoot;
+          render(msg);
+        } else if (boundRoot !== null && msg.projectRoot === boundRoot) {
+          render(msg);
+        }
+        return;
+      }
+      if (msg.projectRoot == null || (boundRoot !== null && msg.projectRoot === boundRoot)) {
+        render(msg);
+      }
     });
     send({ type: 'init' });
   } else {
