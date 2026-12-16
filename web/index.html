@@ -104,6 +104,8 @@
   .files::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
   .file { display: block; padding: 7px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
   .file:hover { background: var(--soft); }
+  /* 从编辑器按钮跳过来时闪一下，告诉眼睛「看这行」。 */
+  .file.flash { background: var(--soft); box-shadow: inset 3px 0 0 var(--accent); }
   .file-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .file-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -344,6 +346,23 @@
     send({ type: 'openFile', path: path, line: Number(line) || 1 });
   }
 
+  // 从编辑器左侧按钮跳过来时，把那一行滚进视野并短暂高亮。
+  // 只改结果容器的 scrollTop：在沙箱面板里对子元素调 scrollIntoView
+  // 会把整个文档一起滚，反而看不到东西。
+  function focusPath(path) {
+    if (!path) return;
+    var target = null;
+    Array.prototype.forEach.call(el.files.querySelectorAll('.file'), function (n) {
+      if (n.getAttribute('data-path') === path) target = n;
+    });
+    if (!target) return;
+    var box = el.files;
+    var top = target.offsetTop - box.offsetTop - box.clientHeight / 2 + target.offsetHeight / 2;
+    box.scrollTop = Math.max(0, top);
+    target.classList.add('flash');
+    setTimeout(function () { target.classList.remove('flash'); }, 1200);
+  }
+
   function fake() {
     var groups = [
       { key: 'Java', files: 1743, lines: { total: 196079, code: 125404, comment: 50326, blank: 20349 }, bytes: 8074035, cc: 9210, todos: 41 },
@@ -413,6 +432,8 @@
       var msg;
       try { msg = JSON.parse(text); } catch (e) { return; }
       if (msg.type === 'snapshot') render(msg);
+      // 编辑器里的按钮点了之后把那一行滚出来（宿主发来的 focus 消息）。
+      else if (msg.type === 'focus') focusPath(msg.path);
     });
     send({ type: 'init' });
   } else {

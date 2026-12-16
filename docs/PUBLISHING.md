@@ -1,6 +1,8 @@
 # 上架流程（jiusi.statistic）
 
-当前版本 `0.2.1` 已在本机完成构建、打包、签名与校验，并已发 Release 与更新 PR；registry 里列 `0.1.0` / `0.1.1` / `0.2.1`（`0.2.0` 有 review 指出的缺陷，从未合并，已被 `0.2.1` 取代）。
+当前版本 **`0.3.0`**（Plugin API `^1.16`，最低 OpenIDEA 0.1.52）。registry 里已列 `0.1.0` / `0.1.1` / `0.2.1`，本次发布需追加 `0.3.0`，旧版本条目保留不动，老用户不会被强制升级。
+
+> 下面的摘要与 sha256 是 **0.2.1 的历史值**，仅作格式参考。0.3.0 打包后必须以 `scripts/oiplugin.py pack` 的实际输出为准，不要照抄。
 
 ## 已验证的本机产物
 
@@ -49,7 +51,7 @@ python "$P/scripts/local_install.py" status --project "$P"
 
 ## 上架步骤
 
-1. `git push` 源码到 `jiusi666/openidea-statistic`。
+1. `git push` 源码到 `haoyu688/openidea-statistic`。
 2. `git tag v0.2.1 && git push origin v0.2.1`。
 3. 网页发 Release：tag 选 `v0.2.1`，上传
    `dist/jiusi.statistic-0.2.1.oiplugin`（**文件名不能改**），必须点 Publish，

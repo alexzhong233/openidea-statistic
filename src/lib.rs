@@ -6,11 +6,15 @@
 //! 状态放在 `host::storage`：插件实例会被 IDE 回收再重建，`init` 也未必
 //! 先于其它视图消息到达，所以每个入口都先 `ensure_loaded()`。
 
+mod annotate;
+mod editor;
+mod pane;
 mod prefs;
+mod providers;
 mod scan;
 
 use openidea_plugin::{
-    Error, FileDecoration, Invocation, Plugin, StatusItem, host, register_plugin,
+    Error, FileDecoration, HoverActions, Invocation, Plugin, StatusItem, host, register_plugin,
     views::{View, ViewEvent, Viewport, Views},
 };
 use prefs::{DEFAULT_EXCLUDES, Prefs};
@@ -29,6 +33,8 @@ const KEY_STATE: &str = "jiusi.statistic:state:v2";
 const STATUS_ID: &str = "jiusi.statistic.lines";
 /// 项目树标注的 set id；换名字等于放弃旧标注，别随便改。
 const DECORATION_SET: &str = "jiusi.statistic.risk";
+/// 文件备注（API 1.7）单独一个 set：和徽标互不覆盖，可以分别开关。
+const NOTE_SET: &str = "jiusi.statistic.note";
 /// 最多给这么多个文件加项目树标记，避免几万次宿主调用。
 const MAX_DECORATED: usize = 150;
 /// 单次扫描最多处理的文件数，防止超大仓库卡住命令预算。
@@ -155,6 +161,52 @@ impl Statistic {
         );
     }
 
+    /// 侧边栏图标上的角标（API 1.21）：高风险文件数，最多四个字符。
+    ///
+    /// 状态栏已经显示总行数，角标只回答「有没有该处理的」这一个问题，
+    /// 所以只在有高风险文件时出现，为 0 就清掉——空角标比没有角标更抢眼。
+    fn update_badge(&self) {
+        if !self.prefs().view_badge {
+            let _ = host::set_view_badge(VIEW, None);
+            return;
+        }
+        let count = self
+            .state
+            .report
+            .as_ref()
+            .map(|r| r.file_rows.iter().filter(|r| r.score >= HIGH_RISK).count())
+            .unwrap_or(0);
+        let badge = match count {
+            0 => None,
+            n if n > 99 => Some("99+".to_string()),
+            n => Some(n.to_string()),
+        };
+        let _ = host::set_view_badge(VIEW, badge.as_deref());
+    }
+
+    /// 高风险文件的相对路径集合，供项目树分组用（API 1.21）。
+    ///
+    /// 之所以不在这里重新扫盘：`modify-children` 是同步回调，宿主在展开
+    /// 每个目录时都会调一次，现场扫文件必然超时。用上次扫描的结果就够，
+    /// 因为分组是「展示」，不是「检测」。
+    pub(crate) fn risky_paths(&self) -> std::collections::HashSet<String> {
+        let prefs = self.prefs();
+        if !prefs.risk_group {
+            return std::collections::HashSet::new();
+        }
+        let Some(report) = self.state.report.as_ref() else {
+            return std::collections::HashSet::new();
+        };
+        let paths: Vec<String> = report
+            .file_rows
+            .iter()
+            .filter(|r| r.score >= HIGH_RISK)
+            .take(MAX_DECORATED)
+            .map(|r| r.path.clone())
+            .collect();
+        pane::risk_set(&paths)
+    }
+
     /// 扫描第一个打开的项目。`Ok(None)` 表示用户取消了，保留上次结果。
     fn run_scan(&self, prefs: &Prefs) -> Result<Option<(Report, String)>, String> {
         let projects = host::projects().map_err(friendly)?;
@@ -261,6 +313,32 @@ impl Statistic {
         }
     }
 
+    /// 文件备注（Plugin API 1.7）：在项目树的文件名后面跟一行灰色小字。
+    /// 徽标只能放两个字符，放不下「多少行 · CC · 最长函数」，备注刚好补上这个缺口。
+    /// 只给非低风险的文件加，免得整棵树都是字。
+    fn apply_file_notes(&self, report: &Report, prefs: &Prefs) {
+        let _ = host::clear_file_decorations(NOTE_SET);
+        if !prefs.file_notes {
+            return;
+        }
+        for (marked, row) in report
+            .file_rows
+            .iter()
+            .filter(|r| r.score >= HIGH_RISK)
+            .enumerate()
+        {
+            if marked >= MAX_DECORATED {
+                break;
+            }
+            let _ = host::set_file_note(
+                &self.absolute(&row.path),
+                NOTE_SET,
+                &file_note(row),
+                Some(&decorate_tooltip(row)),
+            );
+        }
+    }
+
     fn scan(&mut self) {
         if self.busy {
             return;
@@ -274,6 +352,9 @@ impl Statistic {
             Ok(Some((report, root))) => {
                 self.root = root;
                 self.apply_decorations(&report, &prefs);
+                self.apply_file_notes(&report, &prefs);
+                // 行尾标注（API 1.16）：把最长函数那行标出来，悬停是 Markdown 卡片。
+                annotate::apply(&self.root, &report.file_rows, prefs.line_annotations);
                 self.state.report = Some(report);
                 self.error = None;
             }
@@ -283,6 +364,11 @@ impl Statistic {
         }
         self.save();
         self.update_status();
+        self.update_badge();
+        // 项目树分组（API 1.21）：扫描完要让宿主重算一次窗格，否则树里还是旧分组。
+        if prefs.risk_group {
+            pane::refresh();
+        }
         self.push();
     }
 
@@ -382,6 +468,16 @@ fn decorate_tooltip(row: &FileRow) -> String {
     format!("{}｜风险 {}｜{}", row.path, row.score, bits.join(" · "))
 }
 
+/// 项目树里跟在文件名后面的那一行：短到不挤占同级文件，又能直接看出该不该点进去。
+/// 最多 200 字符（宿主上限），这里实际长度远小于它。
+fn file_note(row: &FileRow) -> String {
+    let mut bits = vec![format!("{} 行", group_number(row.total)), format!("CC {}", row.cc)];
+    if row.max_fn > 0 {
+        bits.push(format!("max {} 行", row.max_fn));
+    }
+    bits.join(" · ")
+}
+
 impl Plugin for Statistic {
     fn run_command(
         &mut self,
@@ -412,6 +508,25 @@ impl Plugin for Statistic {
                 self.scan();
                 Ok(None)
             }
+            // 编辑器里函数左侧那个按钮带着文件路径进来（API 1.14 的 hover-actions）。
+            // 面板切到「文件」维度并把这一行滚出来，比只把面板拉到前面有用。
+            "focus-file" => {
+                let path = _arg.unwrap_or("");
+                if !path.is_empty() {
+                    self.state.group = "file".to_string();
+                    self.state.sort = "risk".to_string();
+                    self.save();
+                }
+                self.push();
+                let _ = host::reveal_view(VIEW);
+                if !path.is_empty() {
+                    let _ = host::post_view_message(
+                        VIEW,
+                        &json!({ "type": "focus", "path": path }).to_string(),
+                    );
+                }
+                Ok(None)
+            }
             other => Err(Error::NotFound(format!("command {other}"))),
         }
     }
@@ -436,7 +551,16 @@ impl Views for Statistic {
     }
 }
 
-register_plugin!(Statistic, views);
+// 一个插件同时实现多个可选导出：视图在本体里，编辑器三件套与项目树分组各自注册。
+// 宿主只调用 plugin.toml 里声明过的 kinds，所以这里全注册也不会多出行为。
+register_plugin!(
+    Statistic,
+    views,
+    inlay_hints,
+    hover_actions,
+    diagnostics,
+    project_view
+);
 
 #[cfg(test)]
 mod tests {
@@ -506,7 +630,10 @@ mod tests {
             include_hidden: false,
             show_status_bar: true,
             decorate_tree: on,
+            file_notes: on,
+            line_annotations: on,
             limits: scan::Limits::default(),
+            ..Prefs::default_for_test()
         }
     }
 
@@ -568,6 +695,70 @@ mod tests {
         // 关掉开关后要连上一次的标记一起清掉。
         plugin.apply_decorations(&report, &prefs_with_decorations(false));
         assert!(host.file_decorations().is_empty());
+    }
+
+    #[test]
+    fn file_notes_show_lines_and_complexity_without_a_badge() {
+        let host = openidea_plugin::mock::MockHost::install();
+        let plugin = Statistic {
+            root: "/project".to_string(),
+            loaded: true,
+            ..Statistic::default()
+        };
+        let report = Report {
+            file_rows: vec![row("src/a.rs", 80), row("src/b.rs", 20)],
+            ..Report::default()
+        };
+        plugin.apply_file_notes(&report, &prefs_with_decorations(true));
+
+        let notes = host.file_notes();
+        // 低风险文件不加备注，否则整棵树都是字。
+        assert_eq!(notes.len(), 1);
+        let (text, tip) = notes
+            .get(&(NOTE_SET.to_string(), "/project/src/a.rs".to_string()))
+            .expect("高风险文件应该有备注");
+        assert!(text.contains("行"), "备注要说明行数：{text}");
+        assert!(text.contains("CC 40"), "备注要带圈复杂度：{text}");
+        assert!(text.chars().count() <= 200, "宿主上限 200 字符");
+        assert!(tip.as_deref().unwrap_or("").contains("风险 80"));
+    }
+
+    #[test]
+    fn file_notes_follow_their_own_switch() {
+        let host = openidea_plugin::mock::MockHost::install();
+        let plugin = Statistic {
+            root: "/project".to_string(),
+            loaded: true,
+            ..Statistic::default()
+        };
+        let report = Report {
+            file_rows: vec![row("src/a.rs", 80)],
+            ..Report::default()
+        };
+        plugin.apply_file_notes(&report, &prefs_with_decorations(true));
+        assert_eq!(host.file_notes().len(), 1);
+
+        // 关掉备注只清备注，不动徽标那个 set。
+        plugin.apply_decorations(&report, &prefs_with_decorations(true));
+        plugin.apply_file_notes(&report, &prefs_with_decorations(false));
+        assert!(host.file_notes().is_empty());
+        assert_eq!(host.file_decorations().len(), 1);
+    }
+
+    #[test]
+    fn line_annotations_skip_low_risk_and_can_be_cleared() {
+        let host = openidea_plugin::mock::MockHost::install();
+        let report = Report {
+            file_rows: vec![row("src/a.rs", 80), row("src/b.rs", 20)],
+            ..Report::default()
+        };
+
+        annotate::apply("/project", &report.file_rows, true);
+        // 只有高风险的那个文件会被标注。
+        assert_eq!(host.markdown_decorations().len(), 1, "低风险文件不该有行尾标注");
+
+        annotate::apply("/project", &report.file_rows, false);
+        assert!(host.markdown_decorations().is_empty(), "关掉后要清干净");
     }
 
     #[test]

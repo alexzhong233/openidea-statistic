@@ -18,7 +18,7 @@ Fixes the P2 from [review #5915752765](https://github.com/l0ng-ai/openidea-plugi
 
 The registry entry now pins `0.2.1` instead of `0.2.0`. `0.2.0` was published as a GitHub release but never merged into the registry, so no user can have received it; its release notes now carry a warning pointing at `0.2.1`. `0.1.0` and `0.1.1` stay as they are, and `engines.openidea = "^1.4"` is unchanged — no new capability, no 1.5+ interface.
 
-Release: https://github.com/jiusi666/openidea-statistic/releases/tag/v0.2.1
+Release: https://github.com/haoyu688/openidea-statistic/releases/tag/v0.2.1
 
 #### The fix
 

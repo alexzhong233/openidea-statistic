@@ -1,10 +1,65 @@
 id = "jiusi.statistic"
 name = "Statistic 代码统计"
-version = "0.2.1"
-description = "不再只知道「有多少行」：按语言、目录、文件三种维度统计行数，并给出圈复杂度、嵌套深度、最长函数与 TODO 密度，合成 0–100 的风险分，直接告诉你哪个文件最该重构。高风险文件会在项目树上带感叹号徽标（悬停看详情），点一行就跳到最长函数的位置。只读项目文件，全部在本机计算，不联网、不执行任何程序，结果缓存在本机。欢迎一起参与开发，Java 技术交流 Q 群：700072697。"
-authors = ["九思"]
+version = "0.4.0"
+description = """「这项目有多少行」谁都能数。真要知道的是：哪个文件最该重构，哪个函数已经长到没人敢动。
+
+【统计】
+· 按语言、目录、文件三种维度看行数，注释行与空行分开算
+· 圈复杂度、嵌套深度、最长函数、TODO 密度
+· 合成 0–100 的风险分，直接在面板里排序；结果缓存在本机，重开不用重扫
+
+【写代码时就看见】
+· 编辑器里每个函数名右侧显示 `CC 12 · 40 行`，超标的标警示色，不用切面板找人
+· 鼠标停在超标函数上，行左侧出现「查看详情」「加入排除」
+· 工具窗口图标上带高风险文件数，不开面板也知道今天该不该点进去
+· 高风险文件在项目树上带备注；还能一键收拢到一个虚拟文件夹里集中看
+
+【可选，默认关闭】
+· 实时诊断：把超标函数标成编辑器波浪线，只报明显超标的（阈值 1.5 倍以上），避免满屏波浪
+· 项目树分组：同一目录下至少三个高风险文件才会插入
+
+只读项目文件与当前编辑器文本，全部本机计算：不联网、不执行任何程序、不写项目文件。
+
+👇 技术交流 Q 群 👉 700072697 👈
+
+English — Anyone can count lines. What you actually want to know is which file deserves a refactor and which function has grown too big to touch safely.
+
+[Statistics]
+· Line counts by language, directory and file, with comment and blank lines counted separately
+· Cyclomatic complexity, nesting depth, longest function, TODO density
+· A 0–100 risk score, sortable right in the panel; results are cached locally so reopening does not rescan
+
+[Visible while you code]
+· `CC 12 · 40 lines` sits beside every function name in the editor, flagged when over threshold — no panel switching to find it
+· Hover an over-threshold function and actions appear at the line gutter
+· The tool window icon carries the high-risk file count, so you know whether today is a day to click in
+· Risky files are annotated in the project tree, and can be collected into a virtual folder on demand
+
+[Optional, off by default]
+· Real-time diagnostics that mark over-threshold functions with squiggles, reporting only those beyond 1.5× the threshold so a legacy project does not open under a sea of warnings
+· Project-tree grouping, which only appears once a directory has at least three risky files
+
+Reads project files and the current editor text only, computes locally — no network, no code execution, no project file writes.
+
+👇 Join our QQ group 👉 700072697 👈"""
+authors = ["皓屿"]
+homepage = "https://github.com/haoyu688/openidea-statistic"
 license = "Apache-2.0"
-change-notes = """0.2.1 — 补上 Python 文件末尾那一个函数
+change-notes = """0.4.0 — 复杂度提示直接进编辑器
+· 升级到 Plugin API 1.21（最低要求 OpenIDEA 0.1.58）；旧的 0.3.0 包继续可用
+· 新增：编辑器里每个函数签名后面直接显示 CC 值，悬停看行数、复杂度与嵌套深度（内嵌提示，API 1.3）
+· 新增：超标函数声明行左侧出现一个按钮，点一下跳回面板看这个文件（悬停操作，API 1.14）
+· 新增：可选「把超标函数报成编辑器问题」，进 Problems 面板；默认关闭，只报明显超标的（诊断，API 1.3）
+· 新增：侧边栏图标上显示高风险文件数，超过 99 显示 99+（视图角标，API 1.21）
+· 新增：可选「在项目树里把高风险文件收拢到一个虚拟文件夹」，默认关闭（项目树窗格，API 1.21）
+· 以上全部只读当前文档，不新增任何权限
+0.3.0 — 跟着新版 OpenIDEA 把标注做进编辑器
+· 升级到 Plugin API 1.21（最低要求 OpenIDEA 0.1.52），新接口只增不改，旧版本面板照常工作
+· 新增：编辑器里给高风险文件的最长函数挂行尾标注，悬停是 Markdown 卡片，一次说清行数、圈复杂度、嵌套深度与 TODO 数（API 1.16）
+· 新增：项目树文件名后跟一行灰色备注「1204 行 · CC 37 · max 96 行」，不用悬停也能比大小（API 1.7）
+· 新增两个独立开关：项目树备注、编辑器标注；与原有的徽标互不覆盖
+· 修复：项目树标注与编辑器标注分属不同 set，关闭其一不会再连带清掉另一个
+0.2.1 — 补上 Python 文件末尾那一个函数
 · 修复：缩进语言（Python / Ruby 等）里，文件最后一个函数后面没有 dedent 行时不会被记录，最长函数可能漏掉，或错误地指向前一个函数
 · 由此连带的两个症状一并修好：末尾超长函数不再因为收不到长度而丢掉风险分，项目树徽标与「只看高风险」筛选也能正常命中
 · 新增 4 项回归用例：单函数到文件末尾（有无尾随换行、尾随空行与注释）、最长函数位于末尾、以及「811 行函数 + 15 个 if」在文件末尾与带后续语句时同为 51 分
@@ -25,7 +80,7 @@ change-notes = """0.2.1 — 补上 Python 文件末尾那一个函数
 · 排除目录、单文件大小上限、隐藏文件、状态栏开关可配置
 · 长任务带进度与取消，跳过二进制文件和超大文件，结果缓存在本机"""
 categories = ["tools"]
-engines.openidea = "^1.4"
+engines.openidea = "^1.21"
 icon = "icons/icon.svg"
 icon-dark = "icons/icon_dark.svg"
 wasm = "dist/plugin.wasm"
@@ -35,6 +90,12 @@ activation = ["on-view:statistic"]
 # 不申请 net: / process: / editor.write / vcs.*，插件不联网、不跑程序、不改文件。
 [capabilities]
 required = ["project.read", "storage"]
+
+# 编辑器三件套（内嵌提示 / 悬停按钮 / 诊断）由宿主把当前文档随调用传进来，
+# 不需要额外权限；它们能做什么由 plugin.toml 里声明的 provider kinds 决定。
+[capabilities.reasons]
+"project.read" = "统计项目里各文件的行数与复杂度，需要读取项目内的源码文件；不读项目外、不写任何文件。"
+storage = "在本机缓存上一次的统计结果与面板偏好，重开 IDE 不用重扫，卸载即清除。"
 
 [[contributes.commands]]
 id = "refresh"
@@ -50,6 +111,34 @@ category = "Statistic"
 id = "clear-cache"
 title = "Statistic: 清除缓存并重扫"
 category = "Statistic"
+
+# 编辑器里函数左侧那个按钮会带着文件路径执行这条。
+[[contributes.commands]]
+id = "focus-file"
+title = "Statistic: 在面板里查看这个文件"
+category = "Statistic"
+
+# ---- 编辑器侧能力（都只读当前文档，不需要额外权限）----
+# 内嵌提示：每个函数签名后显示 CC 值（API 1.3）。
+[[contributes.providers]]
+kinds = ["inlay-hints"]
+languages = ["java", "kotlin", "rust", "go", "python", "javascript", "typescript", "php", "csharp", "cpp", "c", "ruby", "scala", "groovy", "dart", "swift", "vue", "svelte"]
+
+# 悬停按钮：超标函数行首跳回面板（API 1.14）。
+[[contributes.providers]]
+kinds = ["hover-actions"]
+languages = ["java", "kotlin", "rust", "go", "python", "javascript", "typescript", "php", "csharp", "cpp", "c", "ruby", "scala", "groovy", "dart", "swift", "vue", "svelte"]
+
+# 实时诊断：超标函数变成问题标记，设置里默认关（API 1.3）。
+[[contributes.providers]]
+kinds = ["diagnostics"]
+languages = ["java", "kotlin", "rust", "go", "python", "javascript", "typescript", "php", "csharp", "cpp", "c", "ruby", "scala", "groovy", "dart", "swift", "vue", "svelte"]
+
+# ---- 项目树窗格（API 1.21）：把高风险文件收拢到一个虚拟文件夹，设置里默认关 ----
+[[contributes.projectViewPanes]]
+id = "statistic-risk"
+title = "Statistic 高风险"
+weight = 50
 
 [[contributes.keymaps]]
 command = "refresh"

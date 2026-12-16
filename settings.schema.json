@@ -27,6 +27,18 @@
       "title": "在项目树标记高风险文件（感叹号徽标，悬停看详情）",
       "default": true
     },
+    "fileNotes": {
+      "type": "boolean",
+      "title": "在项目树文件名后显示行数与复杂度",
+      "description": "例如「1204 行 · CC 37 · max 96 行」。只给高风险文件加，需要 OpenIDEA 0.1.44 及以上。",
+      "default": true
+    },
+    "lineAnnotations": {
+      "type": "boolean",
+      "title": "在编辑器里标出高风险文件的最长函数",
+      "description": "在最长函数起始行右侧挂一条标注，鼠标停上去显示行数、圈复杂度与嵌套深度。需要 OpenIDEA 0.1.52 及以上。",
+      "default": true
+    },
     "warnFileLines": {
       "type": "number",
       "title": "超长文件阈值（代码行）",
@@ -47,6 +59,49 @@
       "default": 15,
       "minimum": 1,
       "maximum": 500
+    },
+    "inlayHints": {
+      "type": "boolean",
+      "title": "在编辑器里给每个函数签名显示 CC 值",
+      "description": "鼠标停上去看行数、圈复杂度与嵌套深度。只分析当前可见范围，不影响输入流畅度。",
+      "default": true
+    },
+    "hoverActions": {
+      "type": "boolean",
+      "title": "在超标函数左侧显示按钮，点击跳回面板",
+      "description": "按钮只在鼠标移到那一行左侧时出现，不常显。",
+      "default": true
+    },
+    "diagnostics": {
+      "type": "boolean",
+      "title": "把超标函数报成编辑器里的问题（Problems 面板）",
+      "description": "默认关闭。打开后只报明显超标的函数（超过阈值的 1.5 倍），避免打开老项目就满屏波浪线。",
+      "default": false
+    },
+    "diagnosticsAsWarning": {
+      "type": "boolean",
+      "title": "诊断报成警告（计入 Problems 的警告数）",
+      "description": "关闭时一律按「提示」级别报，不会抬高项目的问题计数。",
+      "default": true
+    },
+    "diagnosticsDepth": {
+      "type": "number",
+      "title": "诊断：嵌套多少层算太深",
+      "default": 4,
+      "minimum": 2,
+      "maximum": 20
+    },
+    "viewBadge": {
+      "type": "boolean",
+      "title": "在侧边栏图标上显示高风险文件数",
+      "description": "超过 99 显示 99+；为 0 时不显示角标。需要 OpenIDEA 0.1.58 及以上。",
+      "default": true
+    },
+    "riskGroup": {
+      "type": "boolean",
+      "title": "在项目树里把高风险文件收拢到一个虚拟文件夹",
+      "description": "默认关闭。需要 OpenIDEA 0.1.58 及以上；同一目录下至少三个高风险文件才会分组。",
+      "default": false
     }
   }
 }
